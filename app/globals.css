@@ -101,3 +101,34 @@ body {
 }
 
 button { cursor: pointer; }
+
+.signal-lab {
+  background-color:#172b3b;
+  background-image:radial-gradient(#576f79 1px,transparent 1px);
+  background-size:16px 16px;
+  --ink:#101d2e;
+}
+.signal-lab header { border-bottom:3px solid #88aaab; padding-bottom:16px }
+.signal-lab h1 { color:#fff2c9; font-weight:900; text-shadow:2px 3px var(--ink) }
+.lab-tag { color:#abe1cf; font:bold .72rem/1.4 monospace; letter-spacing:.16em }
+.signal-lab main,.signal-lab article,.signal-lab > div > section {
+  background:#233e50; border:3px solid var(--ink); border-radius:15px;
+  box-shadow:4px 5px 0 var(--ink); 
+}
+.signal-lab > div > section[aria-live] {padding:1rem}
+.signal-lab article { background:#2c4859 }
+.signal-lab [role=group] button { border:2px solid var(--ink); border-radius:10px; background:#344e60; color:#e1e7e3 }
+.signal-lab [role=group] button:first-child[aria-pressed=true] { background:#b7dfac; color:#15372e }
+.signal-lab [role=group] button:last-child[aria-pressed=true] { background:#ffb7a8; color:#502635 }
+.signal-lab fieldset + button,.signal-lab [role=group] + button {
+  background:#f5d782; border:2px solid var(--ink); border-radius:10px; box-shadow:2px 3px var(--ink)
+}
+.lab-settings { margin-top:18px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px; padding:12px; background:#1c3244; border:2px solid #729499; border-radius:10px }
+.lab-settings legend { color:#c7e9ad; font-weight:800; padding:0 6px }
+.lab-settings label { font-size:.8rem; font-weight:650; color:#d6e6e2 }
+.lab-settings .lab-mode { grid-column:1/-1; display:flex; align-items:center; gap:8px; min-height:44px }
+.lab-mode input { width:1.15rem; height:1.15rem; accent-color:#b7dfac }
+.lab-settings select { display:block; width:100%; margin-top:4px; min-height:44px; padding:0 8px; border-radius:7px;
+  border:2px solid var(--ink); background:#dceade; color:#172f42; font-weight:800 }
+.signal-lab :focus-visible { outline:3px solid #fff1a8; outline-offset:3px }
