@@ -3,6 +3,13 @@ import assert from "node:assert/strict";
 import {defaults,phase,twoHours} from "../src/lib/ao-timing.ts";
 import {runLiveScan} from "../src/lib/live-scan.ts";
 import {bearDefaults} from "../src/lib/ao-timing.ts";
+test("uncrossed IMX-type approach is symmetric and does not boost score",()=>{
+ const bull=(k:number,d:number,pk:number,pd:number)=>phase(-1,-2,-3,k,d,pk,pd,40,defaults)!;
+ assert.equal(bull(17,20,12,21).preparing,true);
+ assert.equal(bull(17,20,12,21).tier,0.25);
+ for(const p of [bull(17,20,18,25),bull(17,20,16,18),bull(17,23,12,21),bull(21,20,12,21)]) assert.equal(p.preparing,false);
+ assert.equal(phase(1,2,3,83,80,88,79,60,bearDefaults,"BEAR")?.preparing,true);
+});
 import {cacheDeadline} from "../src/lib/live-scan.ts";
 import {frameScore} from "../src/lib/ao-timing.ts";
 

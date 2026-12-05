@@ -114,6 +114,12 @@ export default function Home() {
                   {result.watches.map(w=><article key={w.assetId} className="mt-3 rounded-2xl border border-white/10 p-4"><strong>{w.name}</strong> · {w.timeframe} · {w.justCrossed ? "GC直後" : w.approaching ? (direction === "BULL" ? "GC接近" : "DC接近") : (direction === "BULL" ? "底値圏を監視" : "高値圏を監視")}{w.provisional && "（形成中・未確定）"}<p className="mt-1 text-xs text-white/60">%K {w.k.toFixed(2)} · %D {w.d.toFixed(2)} · RSI {w.rsi.toFixed(2)}</p></article>)}</section>}
               </div>
             )}
+            {!!result.preparation?.length && <section className="mt-6"><h3 className="font-bold text-amber-200">🟡 反転準備・{direction==="BULL"?"GC":"DC"}接近</h3>
+              <p className="mt-1 text-xs">正式候補とは別の監視枠です。クロスはまだ成立していません。</p>
+              {result.preparation.map(({id,name,timeframe,frame:f})=><article key={id} className="mt-3 rounded-2xl p-4"><strong>{name} · {timeframe}</strong>
+                <p className="mt-2 text-xs">{barTime.format(f.end)} 確定（日本時間）</p>
+                <p className="text-sm">AO {direction==="BULL"?"負圏":"正圏"}で拡大：{aoText(f.previousAO)} → {aoText(f.currentAO)}</p>
+                <p className="text-sm">%K {f.k.toFixed(1)} / %D {f.d.toFixed(1)} · 差 {f.previousGap.toFixed(1)} → {f.gap.toFixed(1)}</p></article>)}</section>}
           </section>
         ) : (
           <section className="mt-8 rounded-[24px] border border-dashed border-white/10 px-6 py-10 text-center">

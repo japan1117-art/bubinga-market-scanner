@@ -29,7 +29,9 @@ export function phase(a:number,b:number,c:number,k:number,d:number,pk:number,pd:
   const stage=turn?(bear?"正圏・初の失速":"負圏・初の戻し"):rising?(bear?"正圏・下降中":"負圏・回復中"):zero?"ゼロ到達":building?(bear?"正圏・上昇継続":"負圏・下落継続"):"対象外";
   const tier = !limits ? 0 : turn && gc ? 1 : (rising || zero) && gc ? 0.75
     : rising || zero ? 0.5 : building ? 0.25 : 0;
-  return {stage,tier,gc,k,d,r,previousAO,currentAO,crossState};
+  const gap=bear?k-d:d-k, previousGap=bear?pk-pd:pd-pk;
+  const preparing=limits && b<0 && c<b && gap>0 && gap<=5 && gap<previousGap && (bear?k<pk:k>pk);
+  return {stage,tier,gc,k,d,r,previousAO,currentAO,crossState,preparing,gap,previousGap};
 }
 export function frameScore(cs:Candle[],s:TimingSettings,direction:Direction,minutes:number,now:Date){
   const interval=minutes*60000, end=Math.floor(now.getTime()/interval)*interval;

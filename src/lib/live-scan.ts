@@ -66,7 +66,7 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
-type AssetResult = { candidate: Candidate | null; analyzed: boolean; warnings: string[]; watches?: CrossWatch[]; timing?: TimingMatch; excluded?: "base"|"mid"|"score" };
+type AssetResult = { candidate: Candidate | null; analyzed: boolean; warnings: string[]; watches?: CrossWatch[]; timing?: TimingMatch; prep?: NonNullable<ScanResult["preparation"]>[number]; excluded?: "base"|"mid"|"score" };
 
 export function crossWatch(direction: Direction, k: number, d: number, pk: number, pd: number, strength: number) {
   if (![k,d,pk,pd,strength].every(Number.isFinite)) return null;
@@ -130,12 +130,14 @@ export async function runLiveScan(
       const s=options.timing;
       if(s){
         const base=frameScore(s.base==="2H"?twoHours(h1.candles):h1.candles,s,direction,s.base==="2H"?120:60,now), mid=frameScore(m30.candles,s,direction,30,now);
-        const empty={candidate:null,analyzed:true,warnings};
+        const item=(timeframe:string,frame:TimingMatch["frames"][number])=>({id:asset.id,name:asset.name,timeframe,frame});
+        const empty:AssetResult={candidate:null,analyzed:true,warnings,prep:base?.preparing?item(s.base,base):mid?.preparing?item("30M",mid):undefined};
         if(!base||!mid) return {...empty,analyzed:false,warnings:[...warnings,asset.name+": 最新確定足または算出履歴が不足"]};
         if(!base.tier) return {...empty,excluded:"base"};
         if(!mid.tier) return {...empty,excluded:"mid"};
         const short=frameScore((await fetchTimeframe(asset,"5m")).candles,s,direction,5,now);
         if(!short) return {...empty,analyzed:false,warnings:[...warnings,asset.name+": 5M履歴不足"]};
+        if(!empty.prep && short.preparing) empty.prep=item("5M",short);
         const score=Math.floor(5*base.tier+3*mid.tier+2*short.tier);
         return score>=s.minimum ? {...empty,timing:{name:asset.name,score,frames:[base,mid,short]}} : {...empty,excluded:"score"};
       }
@@ -174,11 +176,16 @@ export async function runLiveScan(
   const used = new Set(candidates.map(c=>c.assetId));
   const watches = evaluated.flatMap(item=>item.watches ?? []).sort((a,b)=>Number(b.approaching)-Number(a.approaching))
     .filter(w=>{ if (used.has(w.assetId)) return false; used.add(w.assetId); return true; }).slice(0,5-candidates.length);
+  const timing=options.timing ? evaluated.flatMap(x=>x.timing?[x.timing]:[]).sort((a,b)=>b.score-a.score).slice(0,5) : undefined;
+  const priority=(tf:string)=>tf===options.timing?.base?0:tf==="30M"?1:2;
+  const preparation=timing && evaluated.flatMap(x=>x.prep && !x.timing?[x.prep]:[])
+    .sort((a,b)=>priority(a.timeframe)-priority(b.timeframe)||a.frame.gap-b.frame.gap||a.id-b.id)
+    .slice(0,Math.min(3,5-timing.length));
   return {
     scannedAt: new Intl.DateTimeFormat("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(now),
     source: "bubinga",
     candidates, watches,
-    timing: options.timing ? evaluated.flatMap(x=>x.timing?[x.timing]:[]).sort((a,b)=>b.score-a.score).slice(0,5) : undefined,
+    timing,preparation,
     exclusions: options.timing ? { base:evaluated.filter(x=>x.excluded==="base").length, mid:evaluated.filter(x=>x.excluded==="mid").length, score:evaluated.filter(x=>x.excluded==="score").length, unavailable:evaluated.filter(x=>!x.analyzed).length, matched:evaluated.filter(x=>x.timing).length } : undefined,
     analyzedCount: evaluated.filter((item) => item.analyzed).length,
     targetCount: targets.length,
