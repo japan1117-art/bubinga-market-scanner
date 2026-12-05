@@ -3,6 +3,26 @@ import assert from "node:assert/strict";
 import {defaults,phase,twoHours} from "../src/lib/ao-timing.ts";
 import {runLiveScan} from "../src/lib/live-scan.ts";
 import {bearDefaults} from "../src/lib/ao-timing.ts";
+import {cacheDeadline} from "../src/lib/live-scan.ts";
+import {frameScore} from "../src/lib/ao-timing.ts";
+
+test("cache never promotes a forming bar after a time boundary",()=>{
+ const t=Date.parse("2026-12-05T12:59:55Z");
+ for(const tf of ["1h","30m","5m"] as const) assert.equal(cacheDeadline(tf,t),t+5000);
+ assert.equal(cacheDeadline("1h",t+5000),t+125000);
+});
+test("positive expanding AO and DC cannot read as negative recovery",()=>{
+ for(const dir of ["BULL","BEAR"] as const){
+  const p=phase(0.1,0.2,0.3,45,50,60,55,50,defaults,dir)!;
+  assert.equal(p.previousAO,0.2);assert.equal(p.currentAO,0.3);
+  assert.ok(!p.stage.includes("負圏"));assert.equal(p.crossState,"DC成立");
+ }
+});
+test("do not substitute the previous hour for an absent latest close",()=>{
+ const bars=Array.from({length:50},(_,i)=>({time:new Date(i*3600000).toISOString(),open:i,high:i+1,low:i,close:i+1}));
+ assert.equal(frameScore(bars,defaults,"BULL",60,new Date(50*3600000))?.end,50*3600000);
+ assert.equal(frameScore(bars,defaults,"BULL",60,new Date(51*3600000)),null);
+});
 
 for(const direction of ["BULL","BEAR"] as const) test(direction+" ranks 30 targets, finds a real 10-point fixture and separates incomplete history",async()=>{
  const now=new Date("2026-12-05T12:00:00Z");

@@ -11,13 +11,15 @@ import { fetchOneMinuteNoise } from "@/src/lib/one-minute-noise";
 
 const EMPTY: ScanResult = { scannedAt: "", source: "bubinga", candidates: [], analyzedCount: 0, targetCount: 0, warnings: [] };
 
+const barTime=new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const aoText=(x:number)=>x===0?"0":(x>0?"+":"")+Number(x.toPrecision(6)).toString();
 export default function Home() {
   const [direction, setDirection] = useState<Direction>("BULL");
   const [timingMode,setTimingMode]=useState(true);
   const [bull,setBull]=useState<TimingSettings>(defaults);
   const [bear,setBear]=useState<TimingSettings>(bearDefaults);
   const settings=direction==="BULL"?bull:bear, setSettings=direction==="BULL"?setBull:setBear;
-  const cross=direction==="BULL"?"GC":"DC", bound=direction==="BULL"?"上限":"下限";
+  const bound=direction==="BULL"?"上限":"下限";
   const useTiming=timingMode;
   const [result, setResult] = useState<ScanResult>(EMPTY);
   const [loading, setLoading] = useState(false);
@@ -102,7 +104,7 @@ export default function Home() {
               </div>
             )}
             {result.exclusions && <p className="mb-4 text-sm leading-relaxed">判定内訳：データ不足・取得失敗 {result.exclusions.unavailable}件 ／ ベース足条件外 {result.exclusions.base}件 ／ 30分足条件外 {result.exclusions.mid}件 ／ 最低点未満 {result.exclusions.score}件 ／ 合格 {result.exclusions.matched}件</p>}
-            {result.timing ? <div className="space-y-3">{!result.timing.length && <p>{result.analyzedCount===0?"データを判定できませんでした":`判定できた銘柄に${settings.minimum}点以上の候補はありません`}</p>}{result.timing.map((m,i)=><article key={i} className="rounded-2xl border border-white/10 p-4"><strong>{m.name} · {m.score}/10点</strong>{m.frames.map((f,j)=><p key={j} className="mt-2 text-xs">{[settings.base,"30M","5M"][j]}：{f.stage} · {f.gc?cross+"直後":cross+"なし"} · RSI {f.r.toFixed(1)} · %K {f.k.toFixed(1)}</p>)}</article>)}</div> : result.candidates.length === 0 && !result.watches?.length ? (
+            {result.timing ? <div className="space-y-3">{!result.timing.length && <p>{result.analyzedCount===0?"データを判定できませんでした":`判定できた銘柄に${settings.minimum}点以上の候補はありません`}</p>}{result.timing.map((m,i)=><article key={i} className="rounded-2xl border border-white/10 p-4"><strong>{m.name} · {m.score}/10点</strong>{m.frames.map((f,j)=><div key={j} className="mt-3 text-xs leading-relaxed"><strong>{[settings.base,"30M","5M"][j]}：{f.stage}</strong><p>{barTime.format(f.start)} ～ {barTime.format(f.end)} 確定（日本時間）</p><p>AO（前回 → 今回）：{aoText(f.previousAO)} → {aoText(f.currentAO)}</p><p>ストキャス：{f.crossState} · %K {f.k.toFixed(1)} / %D {f.d.toFixed(1)} · RSI {f.r.toFixed(1)}</p></div>)}</article>)}</div> : result.candidates.length === 0 && !result.watches?.length ? (
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center text-sm text-white/55">60点以上の候補はありません</div>
             ) : (
               <div className="space-y-7">

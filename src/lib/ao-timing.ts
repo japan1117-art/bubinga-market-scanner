@@ -16,6 +16,8 @@ export function twoHours(hourly:Candle[]) {
 }
 export function phase(a:number,b:number,c:number,k:number,d:number,pk:number,pd:number,r:number,s:TimingSettings,direction:Direction="BULL"){
   const bear=direction==="BEAR";
+  const previousAO=b,currentAO=c;
+  const crossState=pk<=pd && k>d ? "GC成立" : pk>=pd && k<d ? "DC成立" : k>d ? "K>D（GC側）" : k<d ? "K<D（DC側）" : "K=D";
   if(bear){a=-a;b=-b;c=-c;}
   if(![a,b,c,k,d,pk,pd,r].every(Number.isFinite)) return null;
   const turn=a>b && b<0 && c>b && c<0;
@@ -27,10 +29,14 @@ export function phase(a:number,b:number,c:number,k:number,d:number,pk:number,pd:
   const stage=turn?(bear?"正圏・初の失速":"負圏・初の戻し"):rising?(bear?"正圏・下降中":"負圏・回復中"):zero?"ゼロ到達":building?(bear?"正圏・上昇継続":"負圏・下落継続"):"対象外";
   const tier = !limits ? 0 : turn && gc ? 1 : (rising || zero) && gc ? 0.75
     : rising || zero ? 0.5 : building ? 0.25 : 0;
-  return {stage,tier,gc,k,r};
+  return {stage,tier,gc,k,d,r,previousAO,currentAO,crossState};
 }
-export function frameScore(cs:Candle[],s:TimingSettings,direction:Direction="BULL"){
+export function frameScore(cs:Candle[],s:TimingSettings,direction:Direction,minutes:number,now:Date){
+  const interval=minutes*60000, end=Math.floor(now.getTime()/interval)*interval;
+  const start=Date.parse(cs.at(-1)?.time ?? "");
+  if(start+interval!==end || Date.parse(cs.at(-2)?.time ?? "")!==start-interval) return null;
   const v=ao(cs),{k,d}=stochastic(cs);
-  return phase(v.at(-3)!,v.at(-2)!,v.at(-1)!,k.at(-1)!,d.at(-1)!,k.at(-2)!,d.at(-2)!,rsi(cs.map(x=>x.close)).at(-1)!,s,direction);
+  const p=phase(v.at(-3)!,v.at(-2)!,v.at(-1)!,k.at(-1)!,d.at(-1)!,k.at(-2)!,d.at(-2)!,rsi(cs.map(x=>x.close)).at(-1)!,s,direction);
+  return p && {...p,start,end};
 }
-export type TimingMatch={name:string;score:number;frames:NonNullable<ReturnType<typeof phase>>[]};
+export type TimingMatch={name:string;score:number;frames:NonNullable<ReturnType<typeof frameScore>>[]};
