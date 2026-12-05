@@ -44,11 +44,11 @@ export default function Home() {
   const soon = result.candidates.filter((item) => classifyOpportunity(item.score) === "SOON");
 
   return (
-    <main className="min-h-screen bg-[#07110d] text-[#f5f8f6]">
+    <main className="signal-lab min-h-screen text-[#f5f8f6]">
       <div className="mx-auto min-h-screen w-full max-w-xl px-5 pb-16 pt-8 sm:px-8 sm:pt-12">
         <header className="mb-9 flex items-center justify-between">
           <div>
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.24em] text-emerald-400">Bubinga signal desk</p>
+            <p className="lab-tag mb-2">BUBINGA / SIGNAL LAB</p>
             <h1 className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Market Scanner</h1>
           </div>
           <div className="grid h-12 w-12 place-items-center rounded-2xl border border-emerald-300/20 bg-emerald-400/10 text-emerald-300">
@@ -62,7 +62,7 @@ export default function Home() {
             <DirectionButton active={direction === "BULL"} disabled={loading} onClick={() => choose("BULL")} tone="bull" />
             <DirectionButton active={direction === "BEAR"} disabled={loading} onClick={() => choose("BEAR")} tone="bear" />
           </div>
-          {direction==="BULL" && <fieldset disabled={loading} className="mt-4 grid gap-2 text-sm"><label><input type="checkbox" checked={timingMode} onChange={e=>{setTimingMode(e.target.checked);setResult(EMPTY)}}/> AO反転タイミング（10点制）</label>
+          {direction==="BULL" && <fieldset disabled={loading} className="lab-settings"><legend>スコアリング設定</legend><label className="lab-mode"><input type="checkbox" checked={timingMode} onChange={e=>{setTimingMode(e.target.checked);setResult(EMPTY)}}/> AO反転タイミング（10点制）</label>
             {timingMode && <><label>ベース足 <select className="bg-black" value={settings.base} onChange={e=>{setSettings({...settings,base:e.target.value as TimingSettings["base"]});setResult(EMPTY)}}><option>1H</option><option>2H</option></select></label>
             {([["rsiMax","RSI上限"],["kMax","ストキャス%K上限"],["minimum","表示する最低点"]] as const).map(([key,label])=><label key={key}>{label} <select className="bg-black" value={settings[key]} onChange={e=>{setSettings({...settings,[key]:Number(e.target.value)});setResult(EMPTY)}}>{Array.from({length:key==="minimum"?10:101},(_,i)=>key==="minimum"?i+1:i).map(v=><option key={v}>{v}</option>)}</select></label>)}</>}
           </fieldset>}
