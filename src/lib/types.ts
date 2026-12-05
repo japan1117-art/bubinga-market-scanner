@@ -38,6 +38,7 @@ export interface Candidate {
 }
 export interface ScanResult {
   exclusions?: {base:number;mid:number;score:number;unavailable:number;matched:number};
+  preparation?: {id:number;name:string;timeframe:string;frame:import("./ao-timing.ts").TimingMatch["frames"][number]}[];
   timing?: import("./ao-timing.ts").TimingMatch[];
   watches?: CrossWatch[];
   scannedAt: string;
