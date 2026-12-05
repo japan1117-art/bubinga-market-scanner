@@ -37,6 +37,7 @@ export interface Candidate {
   noiseShort: NoiseAssessment; noiseMedium: NoiseAssessment;
 }
 export interface ScanResult {
+  timing?: import("./ao-timing.ts").TimingMatch[];
   watches?: CrossWatch[];
   scannedAt: string;
   source: "demo" | "bubinga";

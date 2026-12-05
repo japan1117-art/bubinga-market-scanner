@@ -1,6 +1,7 @@
 import { fetchBubingaAssets } from "./bubinga-assets.ts";
 import { fetchBubingaCandles, type CandleValidation, type SupportedTimeframe } from "./bubinga-candles.ts";
 import { rankTradableAssets } from "./asset-ranking.ts";
+import {frameScore,twoHours,type TimingSettings,type TimingMatch} from "./ao-timing.ts";
 import { stochastic, rsi } from "./indicators.ts";
 import type { CrossWatch } from "./types.ts";
 import { selectTopCandidates } from "./candidate-selection.ts";
@@ -60,7 +61,7 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
-type AssetResult = { candidate: Candidate | null; analyzed: boolean; warnings: string[]; watches?: CrossWatch[] };
+type AssetResult = { candidate: Candidate | null; analyzed: boolean; warnings: string[]; watches?: CrossWatch[]; timing?: TimingMatch };
 
 export function crossWatch(direction: Direction, k: number, d: number, pk: number, pd: number, strength: number) {
   if (![k,d,pk,pd,strength].every(Number.isFinite)) return null;
@@ -82,6 +83,7 @@ export async function runLiveScan(
   direction: Direction,
   options: {
     now?: Date;
+    timing?: TimingSettings;
     fetcher?: typeof fetch;
     signal?: AbortSignal;
     onProgress?: (completed: number, total: number) => void;
@@ -120,6 +122,17 @@ export async function runLiveScan(
       const warnings = [m30, h1].flatMap((result, index) =>
         result.gaps.length ? [`${asset.name} ${["30M", "1H"][index]}: ${result.gaps.length}箇所の欠損`] : [],
       );
+      const s=options.timing;
+      if(direction==="BULL" && s){
+        const base=frameScore(s.base==="2H"?twoHours(h1.candles):h1.candles,s), mid=frameScore(m30.candles,s);
+        const empty={candidate:null,analyzed:true,warnings};
+        if(!base||!mid) return {...empty,analyzed:false,warnings:[...warnings,asset.name+": 算出履歴不足"]};
+        if(!base.tier || !mid.tier) return empty;
+        const short=frameScore((await fetchTimeframe(asset,"5m")).candles,s);
+        if(!short) return {...empty,analyzed:false,warnings:[...warnings,asset.name+": 5M履歴不足"]};
+        const score=Math.floor(5*base.tier+3*mid.tier+2*short.tier);
+        return score>=s.minimum ? {...empty,timing:{name:asset.name,score,frames:[base,mid,short]}} : empty;
+      }
       const watches = ([["1H",h1],["30M",m30]] as const).flatMap(([timeframe,frame]) => {
         if (direction === "BULL" && timeframe !== "1H") return [];
         const {k,d} = stochastic(frame.liveCandles);
@@ -159,6 +172,7 @@ export async function runLiveScan(
     scannedAt: new Intl.DateTimeFormat("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(now),
     source: "bubinga",
     candidates, watches,
+    timing: options.timing ? evaluated.flatMap(x=>x.timing?[x.timing]:[]).sort((a,b)=>b.score-a.score).slice(0,5) : undefined,
     analyzedCount: evaluated.filter((item) => item.analyzed).length,
     targetCount: targets.length,
     warnings: evaluated.flatMap((item) => item.warnings),
