@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Activity, ArrowDownRight, ArrowUpRight, Clock3, Flame, ScanSearch } from "lucide-react";
 import type { Direction, IndicatorBreakdown, NoiseAssessment, OneMinuteNoiseAssessment, Phase, ScanResult } from "@/src/lib/types";
-import { runLiveScan } from "@/src/lib/live-scan";
-import { defaults, type TimingSettings } from "@/src/lib/ao-timing";
+import { runLiveScan, TARGET_LIMIT } from "@/src/lib/live-scan";
+import { defaults, bearDefaults, type TimingSettings } from "@/src/lib/ao-timing";
 import { classifyOpportunity } from "@/src/lib/candidate-selection";
 import { toScanFailure, type ScanFailure } from "@/src/lib/scan-errors";
 import { fetchOneMinuteNoise } from "@/src/lib/one-minute-noise";
@@ -14,11 +14,14 @@ const EMPTY: ScanResult = { scannedAt: "", source: "bubinga", candidates: [], an
 export default function Home() {
   const [direction, setDirection] = useState<Direction>("BULL");
   const [timingMode,setTimingMode]=useState(true);
-  const [settings,setSettings]=useState<TimingSettings>(defaults);
-  const useTiming=direction==="BULL" && timingMode;
+  const [bull,setBull]=useState<TimingSettings>(defaults);
+  const [bear,setBear]=useState<TimingSettings>(bearDefaults);
+  const settings=direction==="BULL"?bull:bear, setSettings=direction==="BULL"?setBull:setBear;
+  const cross=direction==="BULL"?"GC":"DC", bound=direction==="BULL"?"上限":"下限";
+  const useTiming=timingMode;
   const [result, setResult] = useState<ScanResult>(EMPTY);
   const [loading, setLoading] = useState(false);
-  const [progress, setProgress] = useState({ completed: 0, total: 20 });
+  const [progress, setProgress] = useState({ completed: 0, total: TARGET_LIMIT });
   const [failure, setFailure] = useState<ScanFailure | null>(null);
   function choose(value: Direction) {
     if (value !== direction) { setDirection(value); setResult(EMPTY); setFailure(null); }
@@ -26,7 +29,7 @@ export default function Home() {
 
   async function scan() {
     setLoading(true);
-    setProgress({ completed: 0, total: 20 });
+    setProgress({ completed: 0, total: TARGET_LIMIT });
     setFailure(null);
     try {
       setResult(await runLiveScan(direction, {
@@ -62,10 +65,10 @@ export default function Home() {
             <DirectionButton active={direction === "BULL"} disabled={loading} onClick={() => choose("BULL")} tone="bull" />
             <DirectionButton active={direction === "BEAR"} disabled={loading} onClick={() => choose("BEAR")} tone="bear" />
           </div>
-          {direction==="BULL" && <fieldset disabled={loading} className="lab-settings"><legend>スコアリング設定</legend><label className="lab-mode"><input type="checkbox" checked={timingMode} onChange={e=>{setTimingMode(e.target.checked);setResult(EMPTY)}}/> AO反転タイミング（10点制）</label>
+          <fieldset disabled={loading} className="lab-settings"><legend>スコアリング設定</legend><label className="lab-mode"><input type="checkbox" checked={timingMode} onChange={e=>{setTimingMode(e.target.checked);setResult(EMPTY)}}/> AO反転タイミング（10点制）</label>
             {timingMode && <><label>ベース足 <select className="bg-black" value={settings.base} onChange={e=>{setSettings({...settings,base:e.target.value as TimingSettings["base"]});setResult(EMPTY)}}><option>1H</option><option>2H</option></select></label>
-            {([["rsiMax","RSI上限"],["kMax","ストキャス%K上限"],["minimum","表示する最低点"]] as const).map(([key,label])=><label key={key}>{label} <select className="bg-black" value={settings[key]} onChange={e=>{setSettings({...settings,[key]:Number(e.target.value)});setResult(EMPTY)}}>{Array.from({length:key==="minimum"?10:101},(_,i)=>key==="minimum"?i+1:i).map(v=><option key={v}>{v}</option>)}</select></label>)}</>}
-          </fieldset>}
+            {([["rsiMax","RSI"+bound],["kMax","ストキャス%K"+bound],["minimum","表示する最低点"]] as const).map(([key,label])=><label key={key}>{label} <select className="bg-black" value={settings[key]} onChange={e=>{setSettings({...settings,[key]:Number(e.target.value)});setResult(EMPTY)}}>{Array.from({length:key==="minimum"?10:101},(_,i)=>key==="minimum"?i+1:i).map(v=><option key={v}>{v}</option>)}</select></label>)}</>}
+          </fieldset>
           <button type="button" onClick={scan} disabled={loading} className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#e7ff55] px-5 text-base font-bold text-[#10170c] transition hover:bg-[#f0ff91] active:scale-[0.99] disabled:cursor-wait disabled:opacity-70">
             <ScanSearch size={20} aria-hidden="true" />
             {loading ? `${progress.completed}/${progress.total}銘柄を分析中…` : "今の相場を分析"}
@@ -98,7 +101,8 @@ export default function Home() {
                 {result.warnings.map((warning) => <p key={warning}>{warning}</p>)}
               </div>
             )}
-            {result.timing ? <div className="space-y-3">{!result.timing.length && <p>{settings.minimum}点以上の候補はありません</p>}{result.timing.map((m,i)=><article key={i} className="rounded-2xl border border-white/10 p-4"><strong>{m.name} · {m.score}/10点</strong>{m.frames.map((f,j)=><p key={j} className="mt-2 text-xs">{[settings.base,"30M","5M"][j]}：{f.stage} · {f.gc?"GC直後":"GCなし"} · RSI {f.r.toFixed(1)} · %K {f.k.toFixed(1)}</p>)}</article>)}</div> : result.candidates.length === 0 && !result.watches?.length ? (
+            {result.exclusions && <p className="mb-4 text-sm leading-relaxed">判定内訳：データ不足・取得失敗 {result.exclusions.unavailable}件 ／ ベース足条件外 {result.exclusions.base}件 ／ 30分足条件外 {result.exclusions.mid}件 ／ 最低点未満 {result.exclusions.score}件 ／ 合格 {result.exclusions.matched}件</p>}
+            {result.timing ? <div className="space-y-3">{!result.timing.length && <p>{result.analyzedCount===0?"データを判定できませんでした":`判定できた銘柄に${settings.minimum}点以上の候補はありません`}</p>}{result.timing.map((m,i)=><article key={i} className="rounded-2xl border border-white/10 p-4"><strong>{m.name} · {m.score}/10点</strong>{m.frames.map((f,j)=><p key={j} className="mt-2 text-xs">{[settings.base,"30M","5M"][j]}：{f.stage} · {f.gc?cross+"直後":cross+"なし"} · RSI {f.r.toFixed(1)} · %K {f.k.toFixed(1)}</p>)}</article>)}</div> : result.candidates.length === 0 && !result.watches?.length ? (
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center text-sm text-white/55">60点以上の候補はありません</div>
             ) : (
               <div className="space-y-7">
@@ -115,7 +119,7 @@ export default function Home() {
             <p className="mt-2 text-xs leading-relaxed text-white/35">最大5銘柄だけをスコア順に表示します</p>
           </section>
         )}
-        <footer className="mt-10 border-t border-white/10 pt-5 text-xs leading-relaxed text-white/35">個人利用専用。スコアはテクニカル条件の適合度であり、勝率ではありません。Bubingaの取引可能な高ペイアウト上位20銘柄を分析します。自動発注は行いません。</footer>
+        <footer className="mt-10 border-t border-white/10 pt-5 text-xs leading-relaxed text-white/35">個人利用専用。スコアはテクニカル条件の適合度であり、勝率ではありません。Bubingaの取引可能な高ペイアウト上位{TARGET_LIMIT}銘柄を分析します。自動発注は行いません。</footer>
       </div>
     </main>
   );

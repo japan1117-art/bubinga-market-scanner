@@ -37,6 +37,7 @@ export interface Candidate {
   noiseShort: NoiseAssessment; noiseMedium: NoiseAssessment;
 }
 export interface ScanResult {
+  exclusions?: {base:number;mid:number;score:number;unavailable:number;matched:number};
   timing?: import("./ao-timing.ts").TimingMatch[];
   watches?: CrossWatch[];
   scannedAt: string;
