@@ -1,6 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {defaults,phase,twoHours} from "../src/lib/ao-timing.ts";
+import {runLiveScan} from "../src/lib/live-scan.ts";
+import {bearDefaults} from "../src/lib/ao-timing.ts";
+
+for(const direction of ["BULL","BEAR"] as const) test(direction+" ranks 30 targets, finds a real 10-point fixture and separates incomplete history",async()=>{
+ const now=new Date("2026-12-05T12:00:00Z");
+ const fetcher:typeof fetch=async input=>{
+   const url=new URL(String(input));
+   if(url.pathname.endsWith("/assets")) return Response.json({data:Array.from({length:31},(_,i)=>({id:i+1,code:"A"+i,name:"Asset "+i,enabled:true,profitability:{binary:{current:0.99-i/100,enabled:true}}}))});
+   const id=Number(url.pathname.split("/").at(-2));
+   assert.ok(id<=30);
+   const mins=({"5m":5,"30m":30,"1h":60})[url.searchParams.get("detalization") as "5m"|"30m"|"1h"];
+   const data=Array.from({length:id===30?10:40},(_,i)=>{
+     const sign=direction==="BULL"?1:-1;
+     const m=100+sign*(i===39?1:i>=35?-3:0), close=100+sign*(i===39?-2:i>=34?-6:0);
+     return {time:new Date(+now-(40-i)*mins*60000).toISOString(),high:m+10,low:m-10,open:close,close};
+   });
+   return Response.json({data});
+ };
+ const result=await runLiveScan(direction,{fetcher,now,timing:direction==="BULL"?defaults:bearDefaults});
+ assert.equal(result.targetCount,30);
+ assert.equal(result.timing?.length,5);
+ assert.equal(result.timing?.[0].score,10);
+ assert.deepEqual(result.exclusions,{matched:29,unavailable:1,base:0,mid:0,score:0});
+});
 test("first observed recovery with new GC alone earns full credit",()=>{
   const p=(a:number,b:number,c:number,k=40,pk=20,r=60)=>phase(a,b,c,k,30,pk,25,r,defaults)?.tier;
   assert.equal(p(-2,-3,-2),1); assert.equal(p(-1,-2,-3),0.25);

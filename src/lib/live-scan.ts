@@ -8,7 +8,7 @@ import { selectTopCandidates } from "./candidate-selection.ts";
 import { hasEarlyBottomReversal, hasFreshZeroReversal, scoreAsset } from "./scoring.ts";
 import type { Asset, Candle, Candidate, Direction, ScanResult } from "./types.ts";
 
-const TARGET_LIMIT = 20;
+export const TARGET_LIMIT = 30;
 const CONCURRENCY = 4;
 const CANDLE_CACHE_MS: Record<SupportedTimeframe, number> = { "1m": 60_000, "5m": 30_000, "30m": 120_000, "1h": 120_000 };
 const candleCache = new Map<string, { expiresAt: number; value: CandleValidation }>();
@@ -61,7 +61,7 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
-type AssetResult = { candidate: Candidate | null; analyzed: boolean; warnings: string[]; watches?: CrossWatch[]; timing?: TimingMatch };
+type AssetResult = { candidate: Candidate | null; analyzed: boolean; warnings: string[]; watches?: CrossWatch[]; timing?: TimingMatch; excluded?: "base"|"mid"|"score" };
 
 export function crossWatch(direction: Direction, k: number, d: number, pk: number, pd: number, strength: number) {
   if (![k,d,pk,pd,strength].every(Number.isFinite)) return null;
@@ -116,22 +116,23 @@ export async function runLiveScan(
   const evaluated = await mapWithConcurrency(targets, CONCURRENCY, async (asset): Promise<AssetResult> => {
     try {
       const [m30, h1] = await Promise.all([fetchTimeframe(asset, "30m"), fetchTimeframe(asset, "1h")]);
-      if (m30.candles.length < 50 || h1.candles.length < 50) {
+      if (!options.timing && (m30.candles.length < 50 || h1.candles.length < 50)) {
         return { candidate: null, analyzed: false, warnings: [`${asset.name}: EMA50に必要な確定足が不足`] };
       }
       const warnings = [m30, h1].flatMap((result, index) =>
         result.gaps.length ? [`${asset.name} ${["30M", "1H"][index]}: ${result.gaps.length}箇所の欠損`] : [],
       );
       const s=options.timing;
-      if(direction==="BULL" && s){
-        const base=frameScore(s.base==="2H"?twoHours(h1.candles):h1.candles,s), mid=frameScore(m30.candles,s);
+      if(s){
+        const base=frameScore(s.base==="2H"?twoHours(h1.candles):h1.candles,s,direction), mid=frameScore(m30.candles,s,direction);
         const empty={candidate:null,analyzed:true,warnings};
         if(!base||!mid) return {...empty,analyzed:false,warnings:[...warnings,asset.name+": 算出履歴不足"]};
-        if(!base.tier || !mid.tier) return empty;
-        const short=frameScore((await fetchTimeframe(asset,"5m")).candles,s);
+        if(!base.tier) return {...empty,excluded:"base"};
+        if(!mid.tier) return {...empty,excluded:"mid"};
+        const short=frameScore((await fetchTimeframe(asset,"5m")).candles,s,direction);
         if(!short) return {...empty,analyzed:false,warnings:[...warnings,asset.name+": 5M履歴不足"]};
         const score=Math.floor(5*base.tier+3*mid.tier+2*short.tier);
-        return score>=s.minimum ? {...empty,timing:{name:asset.name,score,frames:[base,mid,short]}} : empty;
+        return score>=s.minimum ? {...empty,timing:{name:asset.name,score,frames:[base,mid,short]}} : {...empty,excluded:"score"};
       }
       const watches = ([["1H",h1],["30M",m30]] as const).flatMap(([timeframe,frame]) => {
         if (direction === "BULL" && timeframe !== "1H") return [];
@@ -173,6 +174,7 @@ export async function runLiveScan(
     source: "bubinga",
     candidates, watches,
     timing: options.timing ? evaluated.flatMap(x=>x.timing?[x.timing]:[]).sort((a,b)=>b.score-a.score).slice(0,5) : undefined,
+    exclusions: options.timing ? { base:evaluated.filter(x=>x.excluded==="base").length, mid:evaluated.filter(x=>x.excluded==="mid").length, score:evaluated.filter(x=>x.excluded==="score").length, unavailable:evaluated.filter(x=>!x.analyzed).length, matched:evaluated.filter(x=>x.timing).length } : undefined,
     analyzedCount: evaluated.filter((item) => item.analyzed).length,
     targetCount: targets.length,
     warnings: evaluated.flatMap((item) => item.warnings),
