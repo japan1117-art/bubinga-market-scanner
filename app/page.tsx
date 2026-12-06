@@ -12,6 +12,7 @@ import { fetchOneMinuteNoise } from "@/src/lib/one-minute-noise";
 const EMPTY: ScanResult = { scannedAt: "", source: "bubinga", candidates: [], analyzedCount: 0, targetCount: 0, warnings: [] };
 
 const barTime=new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const odds=(payout:number)=>`参考オッズ ${(1+payout/100).toFixed(2)}倍`;
 const aoText=(x:number)=>x===0?"0":(x>0?"+":"")+Number(x.toPrecision(6)).toString();
 export default function Home() {
   const [direction, setDirection] = useState<Direction>("BULL");
@@ -104,19 +105,19 @@ export default function Home() {
               </div>
             )}
             {result.exclusions && <p className="mb-4 text-sm leading-relaxed">判定内訳：データ不足・取得失敗 {result.exclusions.unavailable}件 ／ ベース足条件外 {result.exclusions.base}件 ／ 30分足条件外 {result.exclusions.mid}件 ／ 最低点未満 {result.exclusions.score}件 ／ 合格 {result.exclusions.matched}件</p>}
-            {result.timing ? <div className="space-y-3">{!result.timing.length && <p>{result.analyzedCount===0?"データを判定できませんでした":`判定できた銘柄に${settings.minimum}点以上の候補はありません`}</p>}{result.timing.map((m,i)=><article key={i} className="rounded-2xl border border-white/10 p-4"><strong>{m.name} · {m.score}/10点</strong>{m.frames.map((f,j)=><div key={j} className="mt-3 text-xs leading-relaxed"><strong>{[settings.base,"30M","5M"][j]}：{f.stage}</strong><p>{barTime.format(f.start)} ～ {barTime.format(f.end)} 確定（日本時間）</p><p>AO（前回 → 今回）：{aoText(f.previousAO)} → {aoText(f.currentAO)}</p><p>ストキャス：{f.crossState} · %K {f.k.toFixed(1)} / %D {f.d.toFixed(1)} · RSI {f.r.toFixed(1)}</p></div>)}</article>)}</div> : result.candidates.length === 0 && !result.watches?.length ? (
+            {result.timing ? <div className="space-y-3">{!result.timing.length && <p>{result.analyzedCount===0?"データを判定できませんでした":`判定できた銘柄に${settings.minimum}点以上の候補はありません`}</p>}{result.timing.map((m,i)=><article key={i} className="rounded-2xl border border-white/10 p-4"><strong>{m.name} · {odds(m.payout)} · {m.score}/10点</strong>{m.frames.map((f,j)=><div key={j} className="mt-3 text-xs leading-relaxed"><strong>{[settings.base,"30M","5M"][j]}：{f.stage}</strong><p>{barTime.format(f.start)} ～ {barTime.format(f.end)} 確定（日本時間）</p><p>AO（前回 → 今回）：{aoText(f.previousAO)} → {aoText(f.currentAO)}</p><p>ストキャス：{f.crossState} · %K {f.k.toFixed(1)} / %D {f.d.toFixed(1)} · RSI {f.r.toFixed(1)}</p></div>)}</article>)}</div> : result.candidates.length === 0 && !result.watches?.length ? (
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center text-sm text-white/55">60点以上の候補はありません</div>
             ) : (
               <div className="space-y-7">
                 <CandidateGroup icon={<Flame size={18} />} title="今すぐチャンス" items={now} tone="now" />
                 <CandidateGroup icon={<Clock3 size={18} />} title="30分以内にチャンス" items={soon} tone="soon" />
                 {!!result.watches?.length && <section><h3 className="text-sm font-bold text-sky-200">{direction === "BULL" ? "1H GC" : "DC前"}の監視 · {result.watches.length}銘柄</h3>
-                  {result.watches.map(w=><article key={w.assetId} className="mt-3 rounded-2xl border border-white/10 p-4"><strong>{w.name}</strong> · {w.timeframe} · {w.justCrossed ? "GC直後" : w.approaching ? (direction === "BULL" ? "GC接近" : "DC接近") : (direction === "BULL" ? "底値圏を監視" : "高値圏を監視")}{w.provisional && "（形成中・未確定）"}<p className="mt-1 text-xs text-white/60">%K {w.k.toFixed(2)} · %D {w.d.toFixed(2)} · RSI {w.rsi.toFixed(2)}</p></article>)}</section>}
+                  {result.watches.map(w=><article key={w.assetId} className="mt-3 rounded-2xl border border-white/10 p-4"><strong>{w.name} · {odds(w.payout)}</strong> · {w.timeframe} · {w.justCrossed ? "GC直後" : w.approaching ? (direction === "BULL" ? "GC接近" : "DC接近") : (direction === "BULL" ? "底値圏を監視" : "高値圏を監視")}{w.provisional && "（形成中・未確定）"}<p className="mt-1 text-xs text-white/60">%K {w.k.toFixed(2)} · %D {w.d.toFixed(2)} · RSI {w.rsi.toFixed(2)}</p></article>)}</section>}
               </div>
             )}
             {!!result.preparation?.length && <section className="mt-6"><h3 className="font-bold text-amber-200">🟡 反転準備・{direction==="BULL"?"GC":"DC"}接近</h3>
               <p className="mt-1 text-xs">正式候補とは別の監視枠です。クロスはまだ成立していません。</p>
-              {result.preparation.map(({id,name,timeframe,frame:f})=><article key={id} className="mt-3 rounded-2xl p-4"><strong>{name} · {timeframe}</strong>
+              {result.preparation.map(({id,name,payout,timeframe,frame:f})=><article key={id} className="mt-3 rounded-2xl p-4"><strong>{name} · {odds(payout)} · {timeframe}</strong>
                 <p className="mt-2 text-xs">{barTime.format(f.end)} 確定（日本時間）</p>
                 <p className="text-sm">AO {direction==="BULL"?"負圏":"正圏"}で拡大：{aoText(f.previousAO)} → {aoText(f.currentAO)}</p>
                 <p className="text-sm">%K {f.k.toFixed(1)} / %D {f.d.toFixed(1)} · 差 {f.previousGap.toFixed(1)} → {f.gap.toFixed(1)}</p></article>)}</section>}
@@ -127,7 +128,7 @@ export default function Home() {
             <p className="mt-2 text-xs leading-relaxed text-white/35">最大5銘柄だけをスコア順に表示します</p>
           </section>
         )}
-        <footer className="mt-10 border-t border-white/10 pt-5 text-xs leading-relaxed text-white/35">個人利用専用。スコアはテクニカル条件の適合度であり、勝率ではありません。Bubingaの取引可能な高ペイアウト上位{TARGET_LIMIT}銘柄を分析します。自動発注は行いません。</footer>
+        <footer className="mt-10 border-t border-white/10 pt-5 text-xs leading-relaxed text-white/35">個人利用専用。スコアはテクニカル条件の適合度であり、勝率ではありません。Bubingaの取引可能な高ペイアウト上位{TARGET_LIMIT}銘柄を分析します。参考オッズは分析時に取得した有効なbinary／turboのうち高い方の元本込み払戻倍率です。30秒取引の提示倍率と異なる場合があります。自動発注は行いません。</footer>
       </div>
     </main>
   );
@@ -171,7 +172,7 @@ function CandidateGroup({ icon, title, items, tone }: { icon: React.ReactNode; t
           const minute = minuteNoise[item.assetId];
           return <article key={item.assetId} className="rounded-[22px] border border-white/10 bg-[#0c1a14] p-5">
             <div className="flex items-start justify-between gap-4">
-              <div className="flex gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.06] text-xs font-semibold text-white/45">{index + 1}</span><div><div className="flex items-center gap-2"><h4 className="font-semibold tracking-tight">{item.name}</h4>{item.provisional && <span className="rounded-full border border-sky-300/25 bg-sky-400/10 px-2 py-0.5 text-[9px] font-bold text-sky-200">形成中</span>}</div><p className="mt-1 text-xs text-white/40">Payout {item.payout}% · 1H {item.score1h}/50 · 30M {item.score30m}/35 · 5M {item.score5m}/15</p></div></div>
+              <div className="flex gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.06] text-xs font-semibold text-white/45">{index + 1}</span><div><div className="flex items-center gap-2"><h4 className="font-semibold tracking-tight">{item.name}</h4>{item.provisional && <span className="rounded-full border border-sky-300/25 bg-sky-400/10 px-2 py-0.5 text-[9px] font-bold text-sky-200">形成中</span>}</div><p className="mt-1 text-xs text-white/40">{odds(item.payout)}（利益率 {Number(item.payout.toFixed(2))}%） · 1H {item.score1h}/50 · 30M {item.score30m}/35 · 5M {item.score5m}/15</p></div></div>
               <div className="text-right"><strong className="text-3xl tracking-[-0.05em]">{item.score}</strong><span className="ml-1 text-xs text-white/35">点</span></div>
             </div>
             {item.provisional && <p className="mt-3 rounded-xl border border-sky-300/15 bg-sky-400/[0.06] px-3 py-2 text-[10px] leading-relaxed text-sky-100/65">形成中足による早期反転候補です。足の確定前に条件が戻る可能性があります。</p>}

@@ -130,7 +130,7 @@ export async function runLiveScan(
       const s=options.timing;
       if(s){
         const base=frameScore(s.base==="2H"?twoHours(h1.candles):h1.candles,s,direction,s.base==="2H"?120:60,now), mid=frameScore(m30.candles,s,direction,30,now);
-        const item=(timeframe:string,frame:TimingMatch["frames"][number])=>({id:asset.id,name:asset.name,timeframe,frame});
+        const item=(timeframe:string,frame:TimingMatch["frames"][number])=>({id:asset.id,name:asset.name,payout:asset.payout,timeframe,frame});
         const empty:AssetResult={candidate:null,analyzed:true,warnings,prep:base?.preparing?item(s.base,base):mid?.preparing?item("30M",mid):undefined};
         if(!base||!mid) return {...empty,analyzed:false,warnings:[...warnings,asset.name+": 最新確定足または算出履歴が不足"]};
         if(!base.tier) return {...empty,excluded:"base"};
@@ -139,14 +139,14 @@ export async function runLiveScan(
         if(!short) return {...empty,analyzed:false,warnings:[...warnings,asset.name+": 5M履歴不足"]};
         if(!empty.prep && short.preparing) empty.prep=item("5M",short);
         const score=Math.floor(5*base.tier+3*mid.tier+2*short.tier);
-        return score>=s.minimum ? {...empty,timing:{name:asset.name,score,frames:[base,mid,short]}} : {...empty,excluded:"score"};
+        return score>=s.minimum ? {...empty,timing:{name:asset.name,payout:asset.payout,score,frames:[base,mid,short]}} : {...empty,excluded:"score"};
       }
       const watches = ([["1H",h1],["30M",m30]] as const).flatMap(([timeframe,frame]) => {
         if (direction === "BULL" && timeframe !== "1H") return [];
         const {k,d} = stochastic(frame.liveCandles);
         const args = [k.at(-1)!,d.at(-1)!,k.at(-2)!,d.at(-2)!,rsi(frame.liveCandles.map(c=>c.close)).at(-1)!] as const;
         const signal = direction === "BULL" ? bullHourTiming(...args) : crossWatch(direction,...args);
-        return signal ? [{...signal,assetId:asset.id,name:asset.name,timeframe,provisional:frame.liveCandles.length > frame.candles.length}] : [];
+        return signal ? [{...signal,assetId:asset.id,name:asset.name,payout:asset.payout,timeframe,provisional:frame.liveCandles.length > frame.candles.length}] : [];
       });
       if (direction === "BULL" && (!watches.length || watches[0].approaching))
         return {candidate:null,analyzed:true,warnings,watches};

@@ -49,6 +49,7 @@ for(const direction of ["BULL","BEAR"] as const) test(direction+" ranks 30 targe
  const result=await runLiveScan(direction,{fetcher,now,timing:direction==="BULL"?defaults:bearDefaults});
  assert.equal(result.targetCount,30);
  assert.equal(result.timing?.length,5);
+ assert.equal(result.timing?.[0].payout,99);
  assert.equal(result.timing?.[0].score,10);
  assert.deepEqual(result.exclusions,{matched:29,unavailable:1,base:0,mid:0,score:0});
 });
