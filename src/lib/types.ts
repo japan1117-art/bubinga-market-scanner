@@ -38,7 +38,7 @@ export interface Candidate {
 }
 export interface ScanResult {
   exclusions?: {base:number;mid:number;score:number;unavailable:number;matched:number};
-  preparation?: {id:number;name:string;timeframe:string;frame:import("./ao-timing.ts").TimingMatch["frames"][number]}[];
+  preparation?: {id:number;name:string;payout:number;timeframe:string;frame:import("./ao-timing.ts").TimingMatch["frames"][number]}[];
   timing?: import("./ao-timing.ts").TimingMatch[];
   watches?: CrossWatch[];
   scannedAt: string;
@@ -49,6 +49,7 @@ export interface ScanResult {
   warnings: string[];
 }
 export interface CrossWatch {
+  payout:number;
   justCrossed?: boolean;
   assetId: number; name: string; timeframe: "1H" | "30M"; provisional: boolean;
   approaching: boolean; k: number; d: number; rsi: number;

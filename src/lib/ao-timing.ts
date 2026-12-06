@@ -41,4 +41,4 @@ export function frameScore(cs:Candle[],s:TimingSettings,direction:Direction,minu
   const p=phase(v.at(-3)!,v.at(-2)!,v.at(-1)!,k.at(-1)!,d.at(-1)!,k.at(-2)!,d.at(-2)!,rsi(cs.map(x=>x.close)).at(-1)!,s,direction);
   return p && {...p,start,end};
 }
-export type TimingMatch={name:string;score:number;frames:NonNullable<ReturnType<typeof frameScore>>[]};
+export type TimingMatch={name:string;payout:number;score:number;frames:NonNullable<ReturnType<typeof frameScore>>[]};
