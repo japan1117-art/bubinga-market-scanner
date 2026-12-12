@@ -41,3 +41,14 @@ test("handles zero and excessive limits safely", () => {
   assert.deepEqual(rankTradableAssets(input, { limit: 0 }), []);
   assert.equal(rankTradableAssets(input, { limit: 999 }).length, 2);
 });
+
+test("Bitcoin standard and OTC are included within the limit, not Bitcoin Cash or disabled variants",()=>{
+  const regular={...asset(31,64,true,"BTCUSD"),name:"Bitcoin"};
+  const otc={...asset(32,65,true,"OTC_BTCUSD"),name:"BITCOIN (OTC)"};
+  const list=[...Array.from({length:30},(_,i)=>asset(i+1,90)),regular,otc,asset(33,63,true,"BCHUSD"),asset(34,99,false,"BTCUSDOTC")];
+  const ranked=rankTradableAssets(list,{limit:30,includeBitcoin:true});
+  assert.equal(ranked.length,30);
+  assert.ok(ranked.includes(regular)&&ranked.includes(otc));
+  assert.ok(!ranked.some(a=>a.id===33||a.id===34));
+  assert.equal(rankTradableAssets(list,{limit:0,includeBitcoin:true}).length,0);
+});

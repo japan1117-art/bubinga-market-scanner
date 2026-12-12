@@ -1,6 +1,6 @@
 import { fetchBubingaAssets } from "./bubinga-assets.ts";
 import { fetchBubingaCandles, type CandleValidation, type SupportedTimeframe } from "./bubinga-candles.ts";
-import { rankTradableAssets } from "./asset-ranking.ts";
+import { isBitcoin, rankTradableAssets } from "./asset-ranking.ts";
 import {frameScore,twoHours,type TimingSettings,type TimingMatch} from "./ao-timing.ts";
 import {exhaustionFrame,type AOSettings,type AOMatch} from "./ao-exhaustion.ts";
 import { stochastic, rsi } from "./indicators.ts";
@@ -98,7 +98,7 @@ export async function runLiveScan(
 ): Promise<ScanResult> {
   const now = options.now ?? new Date();
   const assets = await fetchBubingaAssets({ fetcher: options.fetcher, signal: options.signal });
-  const targets = rankTradableAssets(assets, { limit: TARGET_LIMIT });
+  const targets = rankTradableAssets(assets, { limit: TARGET_LIMIT, includeBitcoin:true });
   if (!targets.length) throw new Error("No tradable assets are currently available.");
 
   const fetchTimeframe = async (asset: Asset, timeframe: SupportedTimeframe) => {
@@ -195,6 +195,7 @@ export async function runLiveScan(
     .sort((a,b)=>priority(a.timeframe)-priority(b.timeframe)||a.frame.gap-b.frame.gap||a.id-b.id)
     .slice(0,Math.min(3,5-timing.length));
   return {
+    bitcoinCoverage:targets.flatMap((asset,i)=>isBitcoin(asset)?[{name:asset.name,payout:asset.payout,analyzed:evaluated[i].analyzed,matched:!!(evaluated[i].aoOnly||evaluated[i].timing||evaluated[i].candidate),reason:evaluated[i].excluded}]:[]),
     aoOnly:options.aoOnly?evaluated.flatMap(x=>x.aoOnly?[x.aoOnly]:[]).sort((a,b)=>b.score-a.score||b.payout-a.payout||a.id-b.id).slice(0,5):undefined,
     aoSummary:options.aoOnly?{excluded:evaluated.filter(x=>x.excluded==="base").length,belowMinimum:evaluated.filter(x=>x.excluded==="score").length,matched:evaluated.filter(x=>x.aoOnly).length,unavailable:evaluated.filter(x=>!x.analyzed).length}:undefined,
     scannedAt: new Intl.DateTimeFormat("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(now),

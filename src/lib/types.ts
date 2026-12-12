@@ -37,6 +37,7 @@ export interface Candidate {
   noiseShort: NoiseAssessment; noiseMedium: NoiseAssessment;
 }
 export interface ScanResult {
+  bitcoinCoverage?: {name:string;payout:number;analyzed:boolean;matched:boolean;reason?:"base"|"mid"|"score"}[];
   aoOnly?: import("./ao-exhaustion.ts").AOMatch[];
   aoSummary?: {excluded:number; belowMinimum:number; matched:number; unavailable:number};
   exclusions?: {base:number;mid:number;score:number;unavailable:number;matched:number};

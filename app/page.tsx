@@ -103,6 +103,7 @@ export default function Home() {
               <p className="text-right text-xs text-white/40">{result.source === "demo" ? "デモデータ" : "Bubinga Live"}<br />{result.scannedAt}</p>
             </div>
             <p className="mb-4 text-xs text-white/35">{result.targetCount}銘柄中 {result.analyzedCount}銘柄を分析</p>
+            {result.bitcoinCoverage && <div className="mb-4 rounded-xl border border-amber-300/20 p-3 text-xs leading-relaxed"><strong>Bitcoin 優先分析枠</strong>{result.bitcoinCoverage.length?result.bitcoinCoverage.map((b,i)=><p key={i}>{b.name} · {odds(b.payout)} · {!b.analyzed?"データ不足・取得失敗":b.matched?"採点条件を通過":b.reason==="score"?"最低点未満":"検索条件外"}</p>):<p>取得した銘柄一覧に取引可能なBitcoinがありませんでした。</p>}</div>}
             {result.warnings.length > 0 && (
               <div className="mb-5 rounded-2xl border border-amber-300/20 bg-amber-300/10 p-4 text-xs leading-relaxed text-amber-100/75">
                 {result.warnings.map((warning) => <p key={warning}>{warning}</p>)}
@@ -144,7 +145,7 @@ export default function Home() {
             <p className="mt-2 text-xs leading-relaxed text-white/35">最大5銘柄だけをスコア順に表示します</p>
           </section>
         )}
-        <footer className="mt-10 border-t border-white/10 pt-5 text-xs leading-relaxed text-white/35">個人利用専用。スコアはテクニカル条件の適合度であり、勝率ではありません。Bubingaの取引可能な高ペイアウト上位{TARGET_LIMIT}銘柄を分析します。参考オッズは分析時に取得した有効なbinary／turboのうち高い方の元本込み払戻倍率です。30秒取引の提示倍率と異なる場合があります。自動発注は行いません。</footer>
+        <footer className="mt-10 border-t border-white/10 pt-5 text-xs leading-relaxed text-white/35">個人利用専用。スコアはテクニカル条件の適合度であり、勝率ではありません。取引可能なBitcoin（通常・OTC）を優先し、残りをペイアウト順に最大{TARGET_LIMIT}銘柄分析します。参考オッズは分析時に取得した有効なbinary／turboのうち高い方の元本込み払戻倍率です。30秒取引の提示倍率と異なる場合があります。自動発注は行いません。</footer>
       </div>
     </main>
   );
