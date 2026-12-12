@@ -37,6 +37,8 @@ export interface Candidate {
   noiseShort: NoiseAssessment; noiseMedium: NoiseAssessment;
 }
 export interface ScanResult {
+  aoOnly?: import("./ao-exhaustion.ts").AOMatch[];
+  aoSummary?: {excluded:number; belowMinimum:number; matched:number; unavailable:number};
   exclusions?: {base:number;mid:number;score:number;unavailable:number;matched:number};
   preparation?: {id:number;name:string;payout:number;timeframe:string;frame:import("./ao-timing.ts").TimingMatch["frames"][number]}[];
   timing?: import("./ao-timing.ts").TimingMatch[];

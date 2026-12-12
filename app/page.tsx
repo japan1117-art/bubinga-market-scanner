@@ -5,6 +5,7 @@ import { Activity, ArrowDownRight, ArrowUpRight, Clock3, Flame, ScanSearch } fro
 import type { Direction, IndicatorBreakdown, NoiseAssessment, OneMinuteNoiseAssessment, Phase, ScanResult } from "@/src/lib/types";
 import { runLiveScan, TARGET_LIMIT } from "@/src/lib/live-scan";
 import { defaults, bearDefaults, type TimingSettings } from "@/src/lib/ao-timing";
+import type { AOSettings } from "@/src/lib/ao-exhaustion";
 import { classifyOpportunity } from "@/src/lib/candidate-selection";
 import { toScanFailure, type ScanFailure } from "@/src/lib/scan-errors";
 import { fetchOneMinuteNoise } from "@/src/lib/one-minute-noise";
@@ -16,12 +17,13 @@ const odds=(payout:number)=>`参考オッズ ${(1+payout/100).toFixed(2)}倍`;
 const aoText=(x:number)=>x===0?"0":(x>0?"+":"")+Number(x.toPrecision(6)).toString();
 export default function Home() {
   const [direction, setDirection] = useState<Direction>("BULL");
-  const [timingMode,setTimingMode]=useState(true);
+  const [mode,setMode]=useState<"ao"|"timing"|"classic">("ao");
+  const [aoSettings,setAOSettings]=useState<AOSettings>({timeframe:"BOTH",minimum:6});
   const [bull,setBull]=useState<TimingSettings>(defaults);
   const [bear,setBear]=useState<TimingSettings>(bearDefaults);
   const settings=direction==="BULL"?bull:bear, setSettings=direction==="BULL"?setBull:setBear;
   const bound=direction==="BULL"?"上限":"下限";
-  const useTiming=timingMode;
+  const useTiming=mode==="timing";
   const [result, setResult] = useState<ScanResult>(EMPTY);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState({ completed: 0, total: TARGET_LIMIT });
@@ -37,6 +39,7 @@ export default function Home() {
     try {
       setResult(await runLiveScan(direction, {
         timing:useTiming?settings:undefined,
+        aoOnly:mode==="ao"?aoSettings:undefined,
         onProgress: (completed, total) => setProgress({ completed, total }),
       }));
     } catch (error) {
@@ -68,8 +71,9 @@ export default function Home() {
             <DirectionButton active={direction === "BULL"} disabled={loading} onClick={() => choose("BULL")} tone="bull" />
             <DirectionButton active={direction === "BEAR"} disabled={loading} onClick={() => choose("BEAR")} tone="bear" />
           </div>
-          <fieldset disabled={loading} className="lab-settings"><legend>スコアリング設定</legend><label className="lab-mode"><input type="checkbox" checked={timingMode} onChange={e=>{setTimingMode(e.target.checked);setResult(EMPTY)}}/> AO反転タイミング（10点制）</label>
-            {timingMode && <><label>ベース足 <select className="bg-black" value={settings.base} onChange={e=>{setSettings({...settings,base:e.target.value as TimingSettings["base"]});setResult(EMPTY)}}><option>1H</option><option>2H</option></select></label>
+          <fieldset disabled={loading} className="lab-settings"><legend>スコアリング設定</legend><label className="col-span-2">分析モデル<select value={mode} onChange={e=>{setMode(e.target.value as typeof mode);setResult(EMPTY);setFailure(null)}}><option value="ao">AO専用・反転手前</option><option value="timing">従来のAO反転タイミング（10点制）</option><option value="classic">従来の総合スコア</option></select></label>
+            {mode==="ao" && <><label>対象時間足<select value={aoSettings.timeframe} onChange={e=>{setAOSettings({...aoSettings,timeframe:e.target.value as AOSettings["timeframe"]});setResult(EMPTY)}}><option value="BOTH">2H＋1H（両方）</option><option>2H</option><option>1H</option></select></label><label>表示する最低点<select value={aoSettings.minimum} onChange={e=>{setAOSettings({...aoSettings,minimum:Number(e.target.value)});setResult(EMPTY)}}>{Array.from({length:10},(_,i)=>i+1).map(v=><option key={v}>{v}</option>)}</select></label></>}
+            {useTiming && <><label>ベース足 <select className="bg-black" value={settings.base} onChange={e=>{setSettings({...settings,base:e.target.value as TimingSettings["base"]});setResult(EMPTY)}}><option>1H</option><option>2H</option></select></label>
             {([["rsiMax","RSI"+bound],["kMax","ストキャス%K"+bound],["minimum","表示する最低点"]] as const).map(([key,label])=><label key={key}>{label} <select className="bg-black" value={settings[key]} onChange={e=>{setSettings({...settings,[key]:Number(e.target.value)});setResult(EMPTY)}}>{Array.from({length:key==="minimum"?10:101},(_,i)=>key==="minimum"?i+1:i).map(v=><option key={v}>{v}</option>)}</select></label>)}</>}
           </fieldset>
           <button type="button" onClick={scan} disabled={loading} className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#e7ff55] px-5 text-base font-bold text-[#10170c] transition hover:bg-[#f0ff91] active:scale-[0.99] disabled:cursor-wait disabled:opacity-70">
@@ -81,7 +85,7 @@ export default function Home() {
               <div className="h-full rounded-full bg-emerald-400 transition-[width] duration-300" style={{ width: `${progress.total ? progress.completed / progress.total * 100 : 0}%` }} />
             </div>
           )}
-          <p className="mt-3 text-center text-xs leading-relaxed text-white/40">{useTiming?"確定足で評価 · ベース5点＋30分3点＋5分2点":direction === "BULL" ? "1H RSI 30以下 · GC接近または直後のみ" : "AO・RSI・Stochasticの適合度を採点"}</p>
+          <p className="mt-3 text-center text-xs leading-relaxed text-white/60">{mode==="ao"?`確定足のAOのみ · ${direction==="BULL"?"負圏":"正圏"}の拡大が鈍化した状態を検出`:useTiming?"確定足で評価 · ベース5点＋30分3点＋5分2点":direction === "BULL" ? "1H RSI 30以下 · GC接近または直後のみ" : "AO・RSI・Stochasticの適合度を採点"}</p>
         </section>
 
         {failure && (
@@ -95,7 +99,7 @@ export default function Home() {
         {result.scannedAt ? (
           <section className="mt-8" aria-live="polite">
             <div className="mb-5 flex items-end justify-between gap-4">
-              <div><p className="text-xs font-medium text-white/40">TOP MATCHES</p><h2 className="mt-1 text-xl font-semibold">候補 {result.timing?.length ?? result.candidates.length}銘柄</h2></div>
+              <div><p className="text-xs font-medium text-white/40">TOP MATCHES</p><h2 className="mt-1 text-xl font-semibold">候補 {result.aoOnly?.length ?? result.timing?.length ?? result.candidates.length}銘柄</h2></div>
               <p className="text-right text-xs text-white/40">{result.source === "demo" ? "デモデータ" : "Bubinga Live"}<br />{result.scannedAt}</p>
             </div>
             <p className="mb-4 text-xs text-white/35">{result.targetCount}銘柄中 {result.analyzedCount}銘柄を分析</p>
@@ -105,7 +109,19 @@ export default function Home() {
               </div>
             )}
             {result.exclusions && <p className="mb-4 text-sm leading-relaxed">判定内訳：データ不足・取得失敗 {result.exclusions.unavailable}件 ／ ベース足条件外 {result.exclusions.base}件 ／ 30分足条件外 {result.exclusions.mid}件 ／ 最低点未満 {result.exclusions.score}件 ／ 合格 {result.exclusions.matched}件</p>}
-            {result.timing ? <div className="space-y-3">{!result.timing.length && <p>{result.analyzedCount===0?"データを判定できませんでした":`判定できた銘柄に${settings.minimum}点以上の候補はありません`}</p>}{result.timing.map((m,i)=><article key={i} className="rounded-2xl border border-white/10 p-4"><strong>{m.name} · {odds(m.payout)} · {m.score}/10点</strong>{m.frames.map((f,j)=><div key={j} className="mt-3 text-xs leading-relaxed"><strong>{[settings.base,"30M","5M"][j]}：{f.stage}</strong><p>{barTime.format(f.start)} ～ {barTime.format(f.end)} 確定（日本時間）</p><p>AO（前回 → 今回）：{aoText(f.previousAO)} → {aoText(f.currentAO)}</p><p>ストキャス：{f.crossState} · %K {f.k.toFixed(1)} / %D {f.d.toFixed(1)} · RSI {f.r.toFixed(1)}</p></div>)}</article>)}</div> : result.candidates.length === 0 && !result.watches?.length ? (
+            {result.aoSummary && <p className="mb-4 text-xs">判定内訳：条件外 {result.aoSummary.excluded}件 ／ 最低点未満 {result.aoSummary.belowMinimum}件 ／ 合格 {result.aoSummary.matched}件 ／ データ不足・取得失敗 {result.aoSummary.unavailable}件</p>}
+            {result.aoOnly ? <div className="space-y-3">
+              <p className="text-sm text-amber-200">AO拡大の鈍化・反転前の監視（反転未確認）</p>
+              {!result.aoOnly.length && <p>設定条件を満たす候補はありません。</p>}
+              {result.aoOnly.map(m=><article key={m.id} className="rounded-2xl p-4">
+                <div className="flex justify-between gap-2"><strong>{m.name} · {odds(m.payout)}</strong><strong>{m.score}/10点</strong></div>
+                {m.frames.map(f=><div key={f.timeframe} className="mt-3 text-xs leading-relaxed">
+                  <strong>{f.timeframe} · {f.points*(m.frames.length===1?2:1)}/{m.frames.length===1?10:5}点</strong>
+                  <p>{barTime.format(f.end)} 確定（日本時間）</p><p>AO 直近3本：{f.values.map(aoText).join(" → ")}</p>
+                  <p>拡大幅の鈍化率 {(f.slowdown*100).toFixed(1)}%</p>
+                </div>)}
+              </article>)}
+            </div> : result.timing ? <div className="space-y-3">{!result.timing.length && <p>{result.analyzedCount===0?"データを判定できませんでした":`判定できた銘柄に${settings.minimum}点以上の候補はありません`}</p>}{result.timing.map((m,i)=><article key={i} className="rounded-2xl border border-white/10 p-4"><strong>{m.name} · {odds(m.payout)} · {m.score}/10点</strong>{m.frames.map((f,j)=><div key={j} className="mt-3 text-xs leading-relaxed"><strong>{[settings.base,"30M","5M"][j]}：{f.stage}</strong><p>{barTime.format(f.start)} ～ {barTime.format(f.end)} 確定（日本時間）</p><p>AO（前回 → 今回）：{aoText(f.previousAO)} → {aoText(f.currentAO)}</p><p>ストキャス：{f.crossState} · %K {f.k.toFixed(1)} / %D {f.d.toFixed(1)} · RSI {f.r.toFixed(1)}</p></div>)}</article>)}</div> : result.candidates.length === 0 && !result.watches?.length ? (
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center text-sm text-white/55">60点以上の候補はありません</div>
             ) : (
               <div className="space-y-7">
